@@ -152,34 +152,4 @@ pytest -v
 
 ---
 
-## 10 Likely Viva Questions & Short Answers
-
-1. **Why did you use `httpx` instead of `requests`?**
-   `httpx` supports `async`/`await`, so API checks run concurrently without blocking FastAPI's event loop, unlike synchronous `requests`.
-
-2. **Why is `psycopg 3` wrapped in `asyncio.to_thread` instead of async psycopg?**
-   On Windows, `asyncio`'s default `ProactorEventLoop` has compatibility issues with async `psycopg`. Running short sync queries in `asyncio.to_thread` works cleanly on both Windows and Linux while keeping the event loop responsive.
-
-3. **How do you prevent duplicate open incidents?**
-   Both in code (checking for an open incident before inserting) and at the database level using a PostgreSQL partial unique index: `CREATE UNIQUE INDEX ... ON incidents (monitor_id) WHERE ended_at IS NULL`.
-
-4. **Why open an incident after 3 failures and close after 2 successes?**
-   It implements hysteresis (debouncing). One brief network blip won't trigger false alarms, and a single lucky response won't prematurely mark a recovering service as fully healthy.
-
-5. **How does your Isolation Forest anomaly detection avoid data leakage?**
-   It splits the successful check latencies into the latest value (`[0]`) and past history (`[1:]`), trains `IsolationForest` only on the past history, and requires at least 30 past samples before making a prediction.
-
-6. **What is SSRF and how does API Sentinel prevent it?**
-   Server-Side Request Forgery tricks the server into making requests to internal addresses (like `127.0.0.1` or cloud metadata `169.254.169.254`). We allow only `http`/`https`, resolve DNS to check every IP against private/loopback/link-local/reserved ranges, disable auto-redirects, and re-validate every redirect hop.
-
-7. **What is one known limitation of your SSRF protection?**
-   DNS rebinding between our DNS check and `httpx` opening the TCP socket is theoretically possible because we validate resolved IPs before the request rather than pinning the socket directly to the validated IP.
-
-8. **Why is `/health` kept independent of PostgreSQL?**
-   If Neon is temporarily sleeping or slow during a cold start, Render's health check should still confirm that the web process is alive instead of restarting it unnecessarily.
-
-9. **How do you protect the dashboard against XSS?**
-   All dynamic values from the API (monitor names, URLs, error reasons) are inserted via `document.createElement` and `textContent` rather than `innerHTML`, and links are only created for `http:`/`https:` URLs.
-
-10. **Why add a database index on `checks(monitor_id, checked_at DESC)`?**
-    Almost every query filters checks by `monitor_id` and orders by newest `checked_at` (latest status, latency chart, incident window, anomaly history). That composite index makes those lookups fast without scanning the whole `checks` table.
+d` and orders by newest `checked_at` (latest status, latency chart, incident window, anomaly history). That composite index makes those lookups fast without scanning the whole `checks` table.
