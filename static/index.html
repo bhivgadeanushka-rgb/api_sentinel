@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Sentinel — Monitoring Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <h1>API Sentinel</h1>
+          <p class="subtitle">API Monitoring &amp; Failure Detection</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <label class="api-key-box" for="apiKeyInput">
+          <span>API Key</span>
+          <input
+            id="apiKeyInput"
+            type="password"
+            placeholder="Paste x-api-key"
+            autocomplete="off"
+          />
+        </label>
+        <div class="refresh-group">
+          <span id="refreshStatus" class="muted small">Auto-refresh: 10s</span>
+          <button id="refreshBtn" type="button" class="btn btn-secondary">Refresh</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="globalError" class="alert alert-error hidden" role="alert"></div>
+    <div id="globalNotice" class="alert alert-success hidden" role="status"></div>
+
+    <!-- Summary Cards -->
+    <section class="summary-grid" aria-label="Summary metrics">
+      <article class="card metric-card">
+        <span class="metric-label">Total Monitors</span>
+        <strong id="totalCount" class="metric-value">0</strong>
+      </article>
+      <article class="card metric-card metric-up">
+        <span class="metric-label">Up</span>
+        <strong id="upCount" class="metric-value">0</strong>
+      </article>
+      <article class="card metric-card metric-down">
+        <span class="metric-label">Down</span>
+        <strong id="downCount" class="metric-value">0</strong>
+      </article>
+      <article class="card metric-card metric-warn">
+        <span class="metric-label">Open Incidents</span>
+        <strong id="openIncidentsCount" class="metric-value">0</strong>
+      </article>
+    </section>
+
+    <!-- Monitors Table -->
+    <section class="card panel">
+      <div class="panel-header">
+        <h2>Monitors</h2>
+        <span id="lastUpdated" class="muted small">Never updated</span>
+      </div>
+
+      <div id="monitorsEmpty" class="empty-state hidden">
+        No monitors registered yet. Add one below or click <strong>Use /flaky URL</strong> to test immediately.
+      </div>
+
+      <div id="monitorsTableWrap" class="table-wrap hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>URL</th>
+              <th>Status</th>
+              <th>HTTP</th>
+              <th>Latency</th>
+              <th>Interval</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="monitorsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Latency Chart & Anomaly Flag -->
+    <section class="card panel">
+      <div class="panel-header">
+        <div>
+          <h2 id="detailTitle">Latency &amp; Anomaly Detection</h2>
+          <p id="detailSubtitle" class="muted small">Select a monitor to inspect its latency history.</p>
+        </div>
+        <span id="anomalyBadge" class="badge badge-neutral">No monitor selected</span>
+      </div>
+
+      <p id="anomalyMessage" class="anomaly-message muted small"></p>
+
+      <div id="chartEmpty" class="empty-state">
+        No check data available yet. Once a monitor runs, its latency chart appears here.
+      </div>
+      <div id="chartWrap" class="chart-wrap hidden">
+        <canvas id="latencyChart" aria-label="Latency history chart"></canvas>
+      </div>
+    </section>
+
+    <!-- Add Monitor & /flaky Demo Switch -->
+    <section class="two-col">
+      <article class="card panel">
+        <div class="panel-header">
+          <h2>Add Monitor</h2>
+          <button id="fillFlakyBtn" type="button" class="btn btn-secondary btn-sm">Use /flaky URL</button>
+        </div>
+
+        <form id="addMonitorForm" class="monitor-form">
+          <div class="form-row">
+            <label for="monitorName">Name</label>
+            <input id="monitorName" type="text" required maxlength="100" placeholder="e.g. Demo Flaky API" />
+          </div>
+
+          <div class="form-row">
+            <label for="monitorUrl">URL (http/https)</label>
+            <input id="monitorUrl" type="url" required placeholder="https://example.com/health" />
+          </div>
+
+          <div class="form-grid">
+            <div class="form-row">
+              <label for="monitorInterval">Interval (s)</label>
+              <input id="monitorInterval" type="number" min="10" max="86400" value="30" required />
+            </div>
+            <div class="form-row">
+              <label for="monitorStatus">Expected HTTP</label>
+              <input id="monitorStatus" type="number" min="100" max="599" value="200" required />
+            </div>
+            <div class="form-row">
+              <label for="monitorTimeout">Timeout (s)</label>
+              <input id="monitorTimeout" type="number" min="1" max="60" step="0.5" value="5" required />
+            </div>
+            <div class="form-row">
+              <label for="monitorMaxLatency">Max Latency (ms)</label>
+              <input id="monitorMaxLatency" type="number" min="1" max="60000" value="2000" required />
+            </div>
+          </div>
+
+          <button id="addMonitorBtn" type="submit" class="btn btn-primary">Add Monitor</button>
+          <p class="muted small">Requires your API key in the top bar.</p>
+        </form>
+      </article>
+
+      <article class="card panel">
+        <div class="panel-header">
+          <h2>/flaky Demo Switch</h2>
+          <span id="flakyModeBadge" class="badge badge-neutral">mode: auto</span>
+        </div>
+        <p class="muted small">
+          Control this app's built-in <code>/flaky</code> endpoint during live demos.
+          Requires your API key in the top bar.
+        </p>
+
+        <div class="flaky-buttons">
+          <button type="button" class="btn btn-secondary flaky-btn" data-mode="auto">Auto Cycle</button>
+          <button type="button" class="btn btn-success flaky-btn" data-mode="ok">Force OK (200)</button>
+          <button type="button" class="btn btn-danger flaky-btn" data-mode="fail">Force Fail (500)</button>
+          <button type="button" class="btn btn-warning flaky-btn" data-mode="slow">Force Slow</button>
+        </div>
+
+        <p class="muted small flaky-tip">
+          Tip: Set <strong>Force Fail</strong> and wait for 3 checks to open an incident.
+          Switch to <strong>Force OK</strong> and wait for 2 checks to close it.
+        </p>
+      </article>
+    </section>
+
+    <!-- Incidents Table -->
+    <section class="card panel">
+      <div class="panel-header">
+        <h2>Incident History</h2>
+        <span id="incidentsCountLabel" class="muted small">0 total</span>
+      </div>
+
+      <div id="incidentsEmpty" class="empty-state">
+        No incidents recorded yet. Incidents open after 3 consecutive failures and close after 2 consecutive successes.
+      </div>
+
+      <div id="incidentsTableWrap" class="table-wrap hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Monitor</th>
+              <th>Status</th>
+              <th>Started</th>
+              <th>Ended</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody id="incidentsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container footer muted small">
+    API Sentinel · FastAPI + Neon PostgreSQL + Isolation Forest
+  </footer>
+</body>
+</html>
